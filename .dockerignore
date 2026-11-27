@@ -1,0 +1,13 @@
+.git
+node_modules
+venv
+venv_old_broken
+uploads
+private
+.env
+config/firebaseServiceAccount.json
+*.sql
+*.log
+*.bak
+.DS_Store
+**/.DS_Store

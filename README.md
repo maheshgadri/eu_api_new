@@ -22,6 +22,24 @@ Socket.io (Dart):
 
 Reconnect with a fresh token if the connection is rejected with `Unauthorized`.
 
+## Deploy (Railway)
+
+Railway builds the [Dockerfile](Dockerfile). A push to `main` deploys to production.
+
+1. Add a MySQL database to the project and import your data into it.
+2. Attach a volume to the API service, mounted at `/data`, and copy existing photos to `/data/uploads`.
+3. Set these service variables (change `MySQL` if the database service has another name):
+
+       DB_HOST=${{MySQL.MYSQLHOST}}
+       DB_PORT=${{MySQL.MYSQLPORT}}
+       DB_NAME=${{MySQL.MYSQLDATABASE}}
+       DB_USER=${{MySQL.MYSQLUSER}}
+       DB_PASSWORD=${{MySQL.MYSQLPASSWORD}}
+       TRUST_PROXY=1
+       FIREBASE_SERVICE_ACCOUNT=<contents of the key file>
+
+4. Set the healthcheck path to `/health` and keep one replica.
+
 ## Deploy (Ubuntu server)
 
 1. Install Node 20.19+ or 22, MySQL 8, Nginx, and the build tools:
