@@ -1,0 +1,16 @@
+node_modules/
+venv/
+venv_old_broken/
+__pycache__/
+
+# secrets
+.env
+config/firebaseServiceAccount.json
+
+# user data (profile photos and biometric selfies)
+uploads/
+private/
+
+.DS_Store
+*.log
+*.bak
