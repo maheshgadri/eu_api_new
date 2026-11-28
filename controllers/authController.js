@@ -33,7 +33,7 @@ module.exports.firebaseLogin = async (req, res) => {
   try {
     decoded = await admin.auth().verifyIdToken(token);
   } catch (err) {
-    console.warn("Login token rejected:", err.code || err.message);
+    console.warn("Login token rejected:", err.code, err.message);
     return res.status(401).json({ error: "Invalid Firebase token" });
   }
 
