@@ -49,8 +49,10 @@ module.exports.firebaseLogin = async (req, res) => {
 
     let user = await findUserByToken(decoded);
     if (!user) {
-      // req.ip honours X-Forwarded-For only for the proxies set in TRUST_PROXY.
-      const geo = geoip.lookup(req.ip);
+      // On Railway, req.ip can be a proxy's address; its edge puts the client's in X-Real-IP.
+      // Elsewhere that header is not trusted, and req.ip follows TRUST_PROXY.
+      const ip = (process.env.RAILWAY_ENVIRONMENT && req.get("x-real-ip")) || req.ip;
+      const geo = geoip.lookup(ip);
       user = await User.create({
         fullname: name || "User",
         email: verifiedEmail,
