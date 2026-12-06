@@ -40,6 +40,7 @@ module.exports = (io) => {
     };
 
     safe(() => User.update({ is_online: true }, { where: { id: userId } }))();
+    io.emit("user_status", { userId, is_online: true });
 
     // Kept as a promise so a message sent right after join_room waits for the check to finish.
     let joining = Promise.resolve();
@@ -86,10 +87,16 @@ module.exports = (io) => {
       safe(async () => {
         // Still online if the user has another open connection.
         if (io.sockets.adapter.rooms.get(presenceRoom)?.size) return;
+        const lastSeen = new Date();
         await User.update(
-          { is_online: false, last_seen: new Date() },
+          { is_online: false, last_seen: lastSeen },
           { where: { id: userId } }
         );
+        io.emit("user_status", {
+          userId,
+          is_online: false,
+          last_seen: lastSeen.toISOString(),
+        });
       })
     );
   });

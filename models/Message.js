@@ -44,6 +44,12 @@ const Message = sequelize.define(
     sender_id: { type: DataTypes.INTEGER, allowNull: false },
 
     message: { type: DataTypes.TEXT, allowNull: false },
+
+    is_read: {
+      type: DataTypes.BOOLEAN,
+      allowNull: false,
+      defaultValue: false,
+    },
   },
   {
     timestamps: true,

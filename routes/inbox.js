@@ -8,6 +8,33 @@ const UserPhoto = require("../models/UserPhoto");
 const { Op } = require("sequelize");
 const self = require("../middleware/self");
 
+router.get("/unread-count/:userId", self("params", "userId"), async (req, res) => {
+  const userId = req.userId;
+  try {
+    const conversations = await Conversation.findAll({
+      where: {
+        [Op.or]: [{ user1_id: userId }, { user2_id: userId }],
+      },
+      attributes: ["id"],
+    });
+    const convoIds = conversations.map((c) => c.id);
+    if (!convoIds.length) {
+      return res.json({ count: 0 });
+    }
+    const count = await Message.count({
+      where: {
+        conversation_id: { [Op.in]: convoIds },
+        sender_id: { [Op.ne]: userId },
+        is_read: false,
+      },
+    });
+    return res.json({ count });
+  } catch (err) {
+    console.error("UNREAD MESSAGE COUNT ERROR:", err);
+    return res.status(500).json({ error: "Failed to load unread count" });
+  }
+});
+
 router.get("/:userId", self("params", "userId"), async (req, res) => {
   const userId = req.userId;
 
@@ -54,6 +81,14 @@ router.get("/:userId", self("params", "userId"), async (req, res) => {
       );
 
     
+      const unreadCount = await Message.count({
+        where: {
+          conversation_id: convo.id,
+          sender_id: { [Op.ne]: userId },
+          is_read: false,
+        },
+      });
+
           inbox.push({
         user: {
   id: friend.id || 0,
@@ -69,6 +104,7 @@ router.get("/:userId", self("params", "userId"), async (req, res) => {
   }))
 },
         lastMessage: lastMsg.message,
+        unreadCount,
         time: hoursAgo + " hr",
         timeRaw: lastMsg.created_at   // ✅ ADD THIS
       });
