@@ -15,7 +15,7 @@ const requireAuth = require("./middleware/firebaseAuth");
 const User = require("./models/User");
 require("./models");
 require("./models/Conversation");
-require("./models/Message");
+const Message = require("./models/Message");
 require("./models/MessageCredit");
 require("./models/BlockedUser");
 require("./models/Like");
@@ -104,9 +104,31 @@ async function updateUsersTable() {
   }
 }
 
+async function updateMessagesTable() {
+  const qi = sequelize.getQueryInterface();
+  const tableName = Message.getTableName();
+  const cols = await qi.describeTable(tableName);
+
+  if (!cols.is_read) {
+    await qi.addColumn(tableName, "is_read", {
+      type: DataTypes.BOOLEAN,
+      allowNull: false,
+      defaultValue: true,
+    });
+    // Keep new messages defaulting to unread at DB level after backfilling old rows as read.
+    await qi.changeColumn(tableName, "is_read", {
+      type: DataTypes.BOOLEAN,
+      allowNull: false,
+      defaultValue: false,
+    });
+    console.log("Added Messages.is_read");
+  }
+}
+
 async function start() {
   await sequelize.sync();
   await updateUsersTable();
+  await updateMessagesTable();
   // No sockets are connected yet, so clear flags left over from the last run.
   await User.update({ is_online: false }, { where: { is_online: true }, silent: true });
   server.listen(env.port, () => console.log(`API running with Socket.io on port ${env.port}`));

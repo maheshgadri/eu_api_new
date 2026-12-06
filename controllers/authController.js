@@ -49,6 +49,10 @@ module.exports.firebaseLogin = async (req, res) => {
 
     let user = await findUserByToken(decoded);
     if (!user) {
+      // Session-restore calls from AuthGate must not silently recreate a deleted MySQL account.
+      if (req.body?.restore === true) {
+        return res.status(401).json({ error: "User not registered" });
+      }
       // On Railway, req.ip can be a proxy's address; its edge puts the client's in X-Real-IP.
       // Elsewhere that header is not trusted, and req.ip follows TRUST_PROXY.
       const ip = (process.env.RAILWAY_ENVIRONMENT && req.get("x-real-ip")) || req.ip;

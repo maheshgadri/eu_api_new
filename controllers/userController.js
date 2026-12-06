@@ -1,5 +1,16 @@
+const fs = require("fs");
+const path = require("path");
+const { Op } = require("sequelize");
+const admin = require("../config/firebase");
 const User = require("../models/User");
 const UserPhoto = require("../models/UserPhoto");
+const Conversation = require("../models/Conversation");
+const Message = require("../models/Message");
+const MessageCredit = require("../models/MessageCredit");
+const BlockedUser = require("../models/BlockedUser");
+const ProfileVisit = require("../models/ProfileVisit");
+const Like = require("../models/Like");
+const Match = require("../models/Match");
 const { calcAge, getNextStep, MIN_AGE } = require("../utils/onboarding");
 const { publicUser } = require("../utils/publicUser");
 
@@ -51,5 +62,57 @@ exports.updateUserById = async (req, res) => {
   } catch (err) {
     console.error("Update Error:", err);
     res.status(500).json({ error: "Server error" });
+  }
+};
+
+exports.deleteAccount = async (req, res) => {
+  const userId = req.userId;
+  const uid = req.firebaseUser?.uid;
+  try {
+    const photos = await UserPhoto.findAll({ where: { user_id: userId } });
+    for (const p of photos) {
+      fs.unlink(path.join(__dirname, "..", p.photo_url), () => {});
+    }
+
+    const convos = await Conversation.findAll({
+      where: { [Op.or]: [{ user1_id: userId }, { user2_id: userId }] },
+      attributes: ["id"],
+    });
+    const convoIds = convos.map((c) => c.id);
+    if (convoIds.length) {
+      await Message.destroy({ where: { conversation_id: { [Op.in]: convoIds } } });
+      await MessageCredit.destroy({ where: { conversation_id: { [Op.in]: convoIds } } });
+      await Conversation.destroy({ where: { id: { [Op.in]: convoIds } } });
+    }
+
+    await UserPhoto.destroy({ where: { user_id: userId } });
+    await BlockedUser.destroy({
+      where: { [Op.or]: [{ blocker_id: userId }, { blocked_id: userId }] },
+    });
+    await ProfileVisit.destroy({
+      where: { [Op.or]: [{ profile_user_id: userId }, { visitor_id: userId }] },
+    });
+    await Like.destroy({
+      where: { [Op.or]: [{ from_user_id: userId }, { to_user_id: userId }] },
+    });
+    await Match.destroy({
+      where: { [Op.or]: [{ user1_id: userId }, { user2_id: userId }] },
+    });
+    await User.destroy({ where: { id: userId } });
+
+    if (uid) {
+      try {
+        await admin.auth().deleteUser(uid);
+      } catch (fbErr) {
+        if (fbErr.code !== "auth/user-not-found") {
+          console.warn("Firebase deleteUser warning:", fbErr.code || fbErr.message);
+        }
+      }
+    }
+
+    return res.json({ message: "Account deleted" });
+  } catch (err) {
+    console.error("Delete Account Error:", err);
+    return res.status(500).json({ error: "Server error" });
   }
 };
