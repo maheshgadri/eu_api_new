@@ -1,7 +1,6 @@
-const fs = require("fs");
-const path = require("path");
 const { Op } = require("sequelize");
 const admin = require("../config/firebase");
+const { deleteStoredPhoto } = require("../services/photoStorage");
 const User = require("../models/User");
 const UserPhoto = require("../models/UserPhoto");
 const Conversation = require("../models/Conversation");
@@ -71,7 +70,7 @@ exports.deleteAccount = async (req, res) => {
   try {
     const photos = await UserPhoto.findAll({ where: { user_id: userId } });
     for (const p of photos) {
-      fs.unlink(path.join(__dirname, "..", p.photo_url), () => {});
+      await deleteStoredPhoto(p.photo_url);
     }
 
     const convos = await Conversation.findAll({

@@ -7,6 +7,11 @@ const { MAX_SELFIE_ATTEMPTS, getNextStep } = require("../utils/onboarding");
 const PYTHON_BIN = process.env.PYTHON_BIN || path.join(__dirname, "..", "venv", "bin", "python");
 const User = require("../models/User");
 const photoModel = require("../models/photoModel");
+const {
+  uploadProfilePhoto,
+  deleteStoredPhoto,
+  resolveLocalPhotoForVerify,
+} = require("../services/photoStorage");
 
 module.exports.uploadPhotos = async (req, res) => {
     try {
@@ -21,7 +26,7 @@ module.exports.uploadPhotos = async (req, res) => {
             if (current && !current.is_verified) {
                 const old = await UserPhoto.findAll({ where: { user_id: userId } });
                 for (const o of old) {
-                    fs.unlink(path.join(__dirname, "..", o.photo_url), () => {});
+                    await deleteStoredPhoto(o.photo_url);
                 }
                 await UserPhoto.destroy({ where: { user_id: userId } });
             }
@@ -30,7 +35,7 @@ module.exports.uploadPhotos = async (req, res) => {
         let uploaded = [];
 
         for (const file of req.files) {
-            const fileUrl = `/uploads/${file.filename}`;
+            const fileUrl = await uploadProfilePhoto(file, userId);
             await photoModel.addPhoto(userId, fileUrl);
             uploaded.push(fileUrl);
         }
@@ -68,7 +73,7 @@ module.exports.deletePhoto = async (req, res) => {
       return res.status(404).json({ error: "Photo not found" });
     }
     await photo.destroy();
-    removeFile(path.join(__dirname, "..", photo.photo_url));
+    await deleteStoredPhoto(photo.photo_url);
     res.json({ message: "Photo deleted successfully" });
   } catch (err) {
     console.error("Delete Photo Error:", err);
@@ -121,6 +126,7 @@ const removeFile = (p) => fs.unlink(p, () => {});
 module.exports.verifySelfie = async (req, res) => {
   const selfiePath = req.file && req.file.path;
   let keepSelfie = false;
+  let cleanupRefPhoto = () => {};
 
   try {
     const userId = req.params.id;
@@ -152,8 +158,9 @@ module.exports.verifySelfie = async (req, res) => {
     }
 
     const mainPhoto = [...photos].sort((a, b) => a.id - b.id)[0];
-    const stored = path.join(__dirname, "..", mainPhoto.photo_url);
-    const result = await withFaceSlot(() => runFaceMatch(stored, selfiePath));
+    const refPhoto = await resolveLocalPhotoForVerify(mainPhoto.photo_url);
+    cleanupRefPhoto = refPhoto.cleanup;
+    const result = await withFaceSlot(() => runFaceMatch(refPhoto.filePath, selfiePath));
 
     if (result === "BAD_PROFILE_PHOTO") {
       return res.json({
@@ -202,6 +209,7 @@ module.exports.verifySelfie = async (req, res) => {
     console.error("Verify selfie error:", err);
     return res.status(500).json({ error: "Photo is not Matched. Please try again." });
   } finally {
+    cleanupRefPhoto();
     if (selfiePath && !keepSelfie) removeFile(selfiePath);
   }
 };
